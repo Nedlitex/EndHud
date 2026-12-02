@@ -97,6 +97,26 @@ public sealed class OperatorPackageTests : IDisposable
         Assert.Equal(RepositoryPackage(), later);
     }
 
+    /// <summary>
+    /// The inn data as git checks it out on the Windows runner (CRLF) and elsewhere (LF): the same package, byte for
+    /// byte. They used to differ by the line endings alone, and the weekly build proposed a refresh that changed nothing.
+    /// </summary>
+    [Fact]
+    public void The_inn_datas_line_endings_dont_change_the_package()
+    {
+        OperatorPackage.Install(Reference, RepositoryPackage());
+        string inn = Directory.GetFiles(Reference, "inn-data.json", SearchOption.AllDirectories).Single();
+        string text = File.ReadAllText(inn).Replace("\r\n", "\n");
+        var at = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        File.WriteAllText(inn, text.Replace("\n", "\r\n"));
+        var crlf = OperatorPackage.Build(Reference, at);
+        File.WriteAllText(inn, text);
+        var lf = OperatorPackage.Build(Reference, at);
+
+        Assert.Equal(lf, crlf);
+    }
+
     [Fact]
     public void Changed_content_gets_a_new_date()
     {

@@ -50,7 +50,7 @@ public static class OperatorPackage
             .Where(f => f.Path != InfoName)
             .OrderBy(f => f.Path, StringComparer.Ordinal)
             .ToList();
-        var content = files.ToDictionary(f => f.Path, f => File.ReadAllBytes(f.Full));
+        var content = files.ToDictionary(f => f.Path, f => Normalized(f.Path, File.ReadAllBytes(f.Full)));
         int operators = JsonSerializer.Deserialize<List<OperatorInfo>>(content[OperatorLibrary.ManifestName])?.Count ?? 0;
 
         DateTime at = nowUtc;
@@ -64,6 +64,21 @@ public static class OperatorPackage
             foreach (var (path, bytes) in content) Add(zip, path, bytes);
         }
         return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// A JSON file with its line endings made LF. The inn data is copied from the repository as git checked it out:
+    /// CRLF on the Windows runner that builds the weekly package, LF in another checkout. Its bytes differed by that
+    /// alone, so a package built from the same content in two places differed, and the weekly build proposed a
+    /// "refresh" that changed nothing (2026-11-04, and again 2026-12-01). JSON reads the same with either.
+    /// </summary>
+    internal static byte[] Normalized(string path, byte[] bytes)
+    {
+        if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Array.IndexOf(bytes, (byte)'\r') < 0) return bytes;
+        var lf = new List<byte>(bytes.Length);
+        for (int i = 0; i < bytes.Length; i++)
+            if (!(bytes[i] == '\r' && i + 1 < bytes.Length && bytes[i + 1] == '\n')) lf.Add(bytes[i]);
+        return [.. lf];
     }
 
     private static void Add(ZipArchive zip, string path, byte[] bytes)
