@@ -127,7 +127,7 @@ public sealed class OutOfTheBoxRecognitionTests : IDisposable
 
     /// <summary>
     /// Fixtures/squads (see its README): nine squads covering 33 of the 34 playable operators, and two
-    /// frames each of the owner's Si and Argent Flow recordings for them (their other slots not labelled: "").
+    /// frames each of the owner's Si, Argent Flow and Kay recordings for them (their other slots not labelled: "").
     /// </summary>
     private static readonly SquadScreenshot[] Squads = System.Text.Json.JsonSerializer.Deserialize<SquadScreenshot[]>(
         File.ReadAllText(CombatFrameTests.Fixture(Path.Combine("squads", "squads.json"))),
@@ -268,6 +268,38 @@ public sealed class OutOfTheBoxRecognitionTests : IDisposable
             if (named.Slots[0].Operator is { } match) Assert.Equal("Argent_Flow", match.Operator.Id);
         }
         Assert.Equal("Argent_Flow", named.Slots[0].Operator?.Operator.Id);
+    }
+
+    public static TheoryData<string, string> KayFramesOnScreens()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (string file in new[] { "kay-20s.jpg", "kay-100s.jpg" })
+            foreach (var screen in new[] { SimulatedScreen.Uhd, SimulatedScreen.FullHd })
+                data.Add(file, screen.Name);
+        return data;
+    }
+
+    /// <summary>
+    /// Kay (came out 2026-12-01): named in slot 3 of the frames of her recording that her built-in references don't
+    /// come from (Fixtures/squads: kay-6s and -30s are references, these are held out), in the fight with her counter
+    /// on her portrait (20 s) and controlled (100 s), at 4K and 1080p.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(KayFramesOnScreens))]
+    public async Task Kay_is_named_on_frames_her_references_dont_come_from(string file, string screenName)
+    {
+        Assert.DoesNotContain(Squads, s => s.File == file);
+        var frame = await ImageFile.LoadAsync(CombatFrameTests.Fixture(Path.Combine("squads", file)));
+        var state = await new PartyReader(new TextRecognizer()).ReadAsync(SimulatedScreen.Named(screenName).Render(frame));
+        var identifier = await NewIdentifierAsync(state);
+
+        PartyState named = state;
+        for (int n = 0; n < SquadIdentifier.MinReadings * 4; n++)
+        {
+            named = await ReadingAsync(identifier, state);
+            if (named.Slots[2].Operator is { } match) Assert.Equal("Kay", match.Operator.Id);
+        }
+        Assert.Equal("Kay", named.Slots[2].Operator?.Operator.Id);
     }
 
     [Fact]

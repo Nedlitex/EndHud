@@ -276,5 +276,9 @@ public static class PortraitCounters
         [OperatorCounters.Sign.Id] = (97, 1942.5, 0.7),
         // x 95.5-99.5, y 1940.5-1943.5; sizes 0.68-0.72.
         [OperatorCounters.Sunderblade.Id] = (97.5, 1942, 0.7),
+        // Kay's icon (Fixtures/kay, her in slot 3): every 0.5 s with her controlled, the portrait read the same as
+        // beside the HP bar (117 readings) for x 96-101, y 1941.5-1946 at this size; sizes 0.66-0.76.
+        [OperatorCounters.KayWeapons.Id] = (98.5, 1943.5, 0.72),
+        [OperatorCounters.KayHotEdgyNaives.Id] = (98.5, 1943.5, 0.72),
     };
 }

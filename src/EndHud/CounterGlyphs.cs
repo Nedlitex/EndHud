@@ -31,6 +31,8 @@ internal static class CounterGlyphs
         [OperatorCounters.Sign.Id] = Glyph(Signs()),
         [OperatorCounters.Sunderblade.Id] = Glyph(Sunderblades()),
         [OperatorCounters.SiStacks.Id] = Glyph(SiBadge()),
+        [OperatorCounters.KayWeapons.Id] = Glyph(KayIcon(blades: true, corners: false)),
+        [OperatorCounters.KayHotEdgyNaives.Id] = Glyph(KayIcon(blades: false, corners: true)),
     };
 
     /// <summary>The counter's glyph (one shared, frozen instance per counter), or null for a counter id without one.</summary>
@@ -131,6 +133,43 @@ internal static class CounterGlyphs
         var group = new DrawingGroup();
         group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(28, 34, 28)), null, backing));
         group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(151, 254, 164)), null, cross));
+        return group;
+    }
+
+    /// <summary>
+    /// Kay's icon (Fixtures/kay/kay-87s, 3 weapons and 2 热切): one dark triangle (R 39 G 35 B 31), pointing down, with a
+    /// tab at its top-left and a notch off its top-right corner, holding three large blades in a pinwheel (orange, R 243
+    /// G 172 B 82) and three small triangles at its corners (red, R 229 G 71 B 70). Her two counters share the icon, so
+    /// each glyph lights only its own parts: the weapons glyph its three blades, the 热切 glyph its three corners, the
+    /// rest the triangle's dark, as the game draws an unlit one. The bottom corner is never lit in the recording: it is
+    /// the right one turned 120 degrees round the blades' centre (1533.9, 1974.8), as the blades are.
+    /// </summary>
+    private static Drawing KayIcon(bool blades, bool corners)
+    {
+        var dark = new SolidColorBrush(Color.FromRgb(39, 35, 31));
+        // Traced on kay-73_5s, where it stands on a white scene (drawn 2 px higher there than on kay-87s: moved down to match).
+        var body = Polygon([
+            new(1487, 1942), new(1525, 1942), new(1525, 1950), new(1569, 1950), new(1574, 1955), new(1586, 1952),
+            new(1588, 1954), new(1583, 1958), new(1580, 1962), new(1567, 1983), new(1557, 1984), new(1543, 2013),
+            new(1534, 2019), new(1530, 2020), new(1529, 2032), new(1523, 2020), new(1520, 2014), new(1512, 2000),
+            new(1517, 1994), new(1498, 1960), new(1497, 1955), new(1498, 1951)]);
+        var bladeShapes = new GeometryGroup();
+        bladeShapes.Children.Add(Polygon([new(1524.5, 1955.5), new(1564.5, 1955.5), new(1523.5, 1971)]));
+        bladeShapes.Children.Add(Polygon([new(1540, 1969), new(1554, 1978.5), new(1535, 2012), new(1534, 2002), new(1538, 1986)]));
+        bladeShapes.Children.Add(Polygon([new(1503, 1957), new(1537, 1984.5), new(1521, 1991)]));
+        Point[] right = [new(1572, 1964.5), new(1556, 1970.5), new(1566, 1976)];
+        var centre = new Point(1533.9, 1974.8);
+        var cornerShapes = new GeometryGroup();
+        cornerShapes.Children.Add(Polygon([new(1503.5, 1947.5), new(1518, 1947.5), new(1517.5, 1960)]));
+        cornerShapes.Children.Add(Polygon(right));
+        double cos = Math.Cos(2 * Math.PI / 3), sin = Math.Sin(2 * Math.PI / 3);
+        cornerShapes.Children.Add(Polygon(right.Select(p => new Point(
+            centre.X + (p.X - centre.X) * cos - (p.Y - centre.Y) * sin, centre.Y + (p.X - centre.X) * sin + (p.Y - centre.Y) * cos))));
+
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing(dark, null, body));
+        if (blades) group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(243, 172, 82)), null, bladeShapes));
+        if (corners) group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(229, 71, 70)), null, cornerShapes));
         return group;
     }
 

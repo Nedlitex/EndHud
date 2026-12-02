@@ -25,6 +25,8 @@ static class GlyphSheet
         new("Zhuang Fangyi sunderblade (9)", "sunderblade", "counters/zhuang-96s.jpg"),
         new("Si damage-stacks (0)", "damage-stacks", "si/stacks-14s.jpg"),
         new("Si damage-stacks (backing)", "damage-stacks", "si/stacks-50_75s.jpg"),
+        new("Kay weapons (3)", "weapons", "kay/kay-45s.jpg"),
+        new("Kay hot-edgy-naives (2 of 3)", "hot-edgy-naives", "kay/kay-87s.jpg"),
     ];
 
     private static readonly (string Label, string Fixture)[] FlameStates =

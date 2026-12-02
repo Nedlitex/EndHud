@@ -55,9 +55,11 @@ public class InnSetupPanelTests
         Assert.Empty(inputs.Gaps);
         var input = Assert.IsType<InnPlanInput>(inputs.Input);
         // Every operator who can cook and is in the game: Si and the Endministrator can't cook; Argent Flow (明河) is
-        // in the game now (owner, 2026-11-04).
-        Assert.Equal(Library.Operators.Where(o => !Inn.ChefBonuses.NotChefs.Contains(o.Id)).Select(o => o.Id).Order(),
+        // in the game now (owner, 2026-11-04), Mimino not yet (owner, 2026-12-01).
+        Assert.Equal(Library.Operators.Where(o => Inn.ChefBonuses.Suggestable(o.Id)).Select(o => o.Id).Order(),
             input.Chefs.Select(c => c.Id).Order());
+        Assert.DoesNotContain(input.Chefs, c => c.Id == "Mimino");
+        Assert.Contains(input.Chefs, c => c.Id == "Kay");
         Assert.DoesNotContain(input.Chefs, c => c.Id is "Si" or "Endministrator");
         Assert.Contains(input.Chefs, c => c.Id == "Argent_Flow");
         Assert.Equal(["1:2", "2:2", "3:2"], input.Kitchens.Select(k => $"{k.Number}:{k.Places}"));

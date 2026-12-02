@@ -300,7 +300,8 @@ public class InnPlannerTests(ITestOutputHelper output)
     public void The_search_finds_the_best_plan_on_small_cases(int kitchens, int places, int seed)
     {
         var random = new Random(seed);
-        var chefs = Roster.Where(o => !Inn.ChefBonuses.NotChefs.Contains(o.Id)).OrderBy(_ => random.Next()).Take(4 + seed % 2).ToList();
+        // The chefs the setup advice offers the planner: those who can cook and are in the game (not Mimino yet).
+        var chefs = Roster.Where(o => Inn.ChefBonuses.Suggestable(o.Id)).OrderBy(_ => random.Next()).Take(4 + seed % 2).ToList();
         var dishes = Inn.Dishes.OrderBy(_ => random.Next()).Take(6).Select(d => new MenuDish(d, null)).ToList();
         var drinks = Inn.Drinks.OrderBy(_ => random.Next()).Take(3).Select(d => new MenuDrink(d, null)).ToList();
         var rules = new MenuRules(3, 4, 1, 2, 2, seed % 2 == 0 ? [new DishRule(1, ["Sweet", "Salty"])] : []);

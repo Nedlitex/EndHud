@@ -114,6 +114,8 @@ rotation charts.
   | Typhoeus's 启示 (`sign`) | eight white dots in two columns (237, 237, 239) on one dark block (36, 36, 38) | `counters/native-33s` (8 signs) |
   | Zhuang Fangyi's 青霆剑 (`sunderblade`) | nine mint diamonds in rows of 1, 2, 3, 2, 1 (174, 251, 230) on a dark diamond plate (30, 42, 42) | `counters/zhuang-96s` (9 swords) |
   | Si's 伤害层数 (`damage-stacks`) | her green badge, four lobes round a hollow middle (151, 254, 164), on its dark stepped backing (28, 34, 28) | `si/stacks-14s` (0, no number); the backing on `si/stacks-50_75s` |
+  | Kay's 武器 (`weapons`) | her dark triangle (39, 35, 31) with its three large blades lit orange (243, 172, 82) in a pinwheel, the corners dark | `kay/kay-87s` (3 weapons); the outline traced on `kay/kay-73_5s` (on a white scene) |
+  | Kay's 热切 (`hot-edgy-naives`) | the same triangle with its three small corner triangles lit red (229, 71, 70), the blades dark; the bottom corner, never lit in the recording, is the right one turned 120° round the blades' centre | `kay/kay-87s` (2 lit) |
 
   The same glyph is the condition step's circle and the alert pop-up's icon (drawn whole there, not cut round like an
   avatar). A counter id with no glyph (one from a newer file) keeps the operator's avatar. The gauge row's counter
@@ -348,6 +350,34 @@ can't tell it: an effect over it, the panel out of sight, or the controller layo
   10 are the frames that can't be told (tinted, dimmed, faded, the fight ending), and no other
   counter's reading changed. On test_battle_new1 Si is controlled throughout, so her portrait
   counter isn't read there.
+
+### Kay's weapons and 热切
+
+Kay's counter is one icon, a dark triangle beside the HP bar (and on her portrait), with two counts in it
+(owner, 2026-12-01: "the 3 big triangles are 3 weapons, the 3 small triangles are 3 stacks of 热切"):
+**武器** (`weapons`, 0–3), three large orange blades in a pinwheel, and **热切** (`hot-edgy-naives`, the wiki's
+"Hot Edgy Naives", 0–3), three small red triangles at the corners
+([`OperatorCounters.ReadKay`](src/EndHud.Vision/Operators/OperatorCounters.cs)). Per the wiki, she throws a weapon
+with her combo skill, her battle skill brings them all back, each weapon picked up gives a stack of 热切 and the
+battle skill uses them all; the recording shows the same (a stack lights as she picks a weapon up, and they flash
+and go out with the battle skill).
+
+- **How:** each blade and corner is lit (orange; red, told by hue so the thin tips count on the small portrait
+  icon) or the triangle's dark; anything else (the battle skill's flash turns the icon bright yellow) is unknown.
+  Blades go out lower-left first, then lower-right, the top one last; corners light top-left, right, then bottom.
+  Lit out of that order is unknown.
+- **No weapons** is one dark triangle, which a black screen or dark scenery looks like at every point read. So 0
+  counts only where the triangle shows darker than what's just outside it at 5 of 6 places round its edge
+  (`KaySilhouetteShows`). Without that check most other screens in the fixtures read as 0 weapons. On scenery as
+  dark as the icon or as bright as its glow it fails (34 of 302 readings with blades lit), so a 0 there is unknown.
+- **On her portrait** the same icon is drawn about 0.72 the size; `PortraitCounters.Placements` was swept against
+  every reading beside the HP bar with her controlled (in this game version her portrait shows the counter while
+  she's controlled too): 117 of 117 read the same over x 96–101, y 1941.5–1946, sizes 0.66–0.76.
+- **Measured** every 0.5 s over the owner's Kay recording (Si controlled to 42 s, Kay after), against the icon by
+  eye: weapons 1, 2 and 3 and 热切 0, 1 and 2 read beside the HP bar and on the portrait, the two always agreeing
+  where both are read; flashes, cutscenes and the loading screen unknown. She never held 0 weapons and never had a
+  third 热切 there: those two states (and the bottom corner's place) are not measured on a real frame. Labelled
+  frames: [`Fixtures/kay`](tests/data/Fixtures/kay), tests in `KayCounterTests`.
 
 ### Lasting ultimates
 
@@ -856,7 +886,8 @@ The game shows no operator names in the squad panel, so EndHud identifies each p
      - **The operator's in-game portrait**, built in
        ([`PortraitReferences`](src/EndHud.Vision/Operators/PortraitReferences.cs)): the model's
        description of each operator's squad portrait, made from 4K screenshots of nine squads
-       and two frames each of a Si and an Argent Flow recording, covering all 34 operators
+       and two frames each of a Si, an Argent Flow and a Kay recording, covering 35 of the 36
+       operators (not Mimino, who has no recording yet)
        ([the squad fixtures](tests/data/Fixtures/squads/README.md)), at the common portrait sizes.
        Numbers only (1.5 MB); no image is shipped. Same art as the screen, so the most reliable.
        The wiki avatar alone isn't enough once a counter is drawn on the portrait: with her damage
@@ -1668,8 +1699,8 @@ delete the recommend pannel"), the text panels stay.
   `SetupInputs()`: the theme's hot types and rules, every kitchen with its places and the chefs
   already placed (kept; only the empty places are planned), the built-in roster (everyone who can
   cook and is in the game: Si and the Endministrator can't cook, and an operator the wiki lists before release
-  is on the hand-kept `chefRules.notYetAvailable` of inn/inn-data.json, `InnChefRules.Suggestable`: empty since
-  Argent Flow came out, owner 2026-11-04) and the dishes and drinks the player has: every one the Inn Rating unlocks (reaching the rating
+  is on the hand-kept `chefRules.notYetAvailable` of inn/inn-data.json, `InnChefRules.Suggestable`: Mimino, owner
+  2026-12-01) and the dishes and drinks the player has: every one the Inn Rating unlocks (reaching the rating
   unlocks it), and of the others (a theme's stars, a mission) those the menu screen has shown, or, before it has shown
   any, all of them. Never only the cards seen so far (owner, live 2026-10-21: the top of the menu list showed soups
   and desserts only, and the plan "only contains 2" types where Rating 4 asks for 3). The menu screen's stock, Inn

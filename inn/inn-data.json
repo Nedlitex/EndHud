@@ -280,7 +280,9 @@
       "Si",
       "Endministrator"
     ],
-    "notYetAvailable": []
+    "notYetAvailable": [
+      { "id": "Mimino", "source": "owner, 2026-12-01: not in the game yet" }
+    ]
   },
   "dishes": [
     {

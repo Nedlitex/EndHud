@@ -21,7 +21,7 @@ public sealed record CounterReading(string OperatorId, string CounterId, int? Va
 /// smaller on the squad portraits of the others while in combat (<see cref="PortraitCounters"/>). Each
 /// operator draws theirs differently, so each has its own reader here; an operator without one has
 /// no counter reading (conditions on it count as unknown). Confirmed on screen so far: Laevatain's
-/// 熔火, Typhoeus's 猎矢 and 启示, and Zhuang Fangyi's 青霆剑.
+/// 熔火, Typhoeus's 猎矢 and 启示, Zhuang Fangyi's 青霆剑, Si's damage stacks, and Kay's weapons and 热切.
 /// </summary>
 public static class OperatorCounters
 {
@@ -33,7 +33,13 @@ public static class OperatorCounters
     // Si's damage stacks, stored by her battle skill. The game sets no maximum (owner, 2026-10-22).
     public static readonly CounterDefinition SiStacks = new("Si", "damage-stacks", "伤害层数", "Damage stacks", Max: null);
 
-    public static IReadOnlyList<CounterDefinition> Definitions { get; } = [MeltingFlame, HuntingArrow, Sign, Sunderblade, SiStacks];
+    // Kay's one icon with two counts (owner, 2026-12-01): the weapons she holds (she throws one with her
+    // combo skill, her battle skill brings them all back) and 热切 (the wiki's "Hot Edgy Naives": one per
+    // weapon picked up, all used by her battle skill).
+    public static readonly CounterDefinition KayWeapons = new("Kay", "weapons", "武器", "Weapons", 3);
+    public static readonly CounterDefinition KayHotEdgyNaives = new("Kay", "hot-edgy-naives", "热切", "Hot Edgy Naives", 3);
+
+    public static IReadOnlyList<CounterDefinition> Definitions { get; } = [MeltingFlame, HuntingArrow, Sign, Sunderblade, SiStacks, KayWeapons, KayHotEdgyNaives];
 
     public static IEnumerable<CounterDefinition> For(string operatorId) => Definitions.Where(d => d.OperatorId == operatorId);
 
@@ -77,7 +83,120 @@ public static class OperatorCounters
         : counter == Sign ? place.OnPortrait && ReadArrows(frame, place) is null ? null : ReadSigns(frame, place)
         : counter == Sunderblade ? ReadSunderblades(frame, place)
         : counter == SiStacks ? ReadSiStacks(frame, place)
+        : counter == KayWeapons ? ReadKay(frame, place).Weapons
+        : counter == KayHotEdgyNaives ? ReadKay(frame, place).HotEdgyNaives
         : null;
+
+    /// <summary>
+    /// Kay's icon, left of the HP bar: a dark triangle holding three large orange blades in a pinwheel
+    /// (her weapons) and three small red triangles at its corners (热切). Each is lit or dark; unlit ones
+    /// are the triangle's own dark. Weapons go out lower-left blade first, then lower-right, the top one
+    /// last; 热切 lights top-left first, then right, then bottom. Any part neither lit nor dark (her
+    /// battle skill's flash turns the icon bright yellow, an effect over it), or lit out of that order,
+    /// is unknown. With no blade lit the icon is one dark triangle, which a dark screen looks like too,
+    /// so it counts only where the triangle shows darker than what's round it (<see cref="KaySilhouetteShows"/>).
+    /// </summary>
+    private static (int? Weapons, int? HotEdgyNaives) ReadKay(Frame frame, CounterPlace place)
+    {
+        var blades = new bool[KayBlades.Length];
+        for (int i = 0; i < KayBlades.Length; i++)
+        {
+            switch (KayPart(frame, place, KayBlades[i], KayBladeHalfSize))
+            {
+                case KayLit.Orange: blades[i] = true; break;
+                case KayLit.Dark: break;
+                default: return (null, null);
+            }
+        }
+        int weapons = blades.Count(b => b);
+        if (weapons == 0 && !KaySilhouetteShows(frame, place)) return (null, null);
+        int? weaponCount = blades.Take(weapons).All(b => b) ? weapons : null; // the first ones, in the order they stay
+
+        var corners = new List<bool>(KayCorners.Length);
+        foreach (var corner in KayCorners)
+        {
+            var part = KayPart(frame, place, corner, KayCornerHalfSize);
+            if (part == KayLit.Red) corners.Add(true);
+            else if (part == KayLit.Dark) corners.Add(false);
+            else return (weaponCount, null);
+        }
+        int lit = corners.Count(c => c);
+        return (weaponCount, corners.Take(lit).All(c => c) ? lit : null);
+    }
+
+    private enum KayLit { Neither, Orange, Red, Dark }
+
+    private static KayLit KayPart(Frame frame, CounterPlace place, (int X, int Y) at, int half)
+    {
+        var r = place.Map(new PixelRect(at.X - half, at.Y - half, 2 * half + 1, 2 * half + 1)).ClampTo(frame.Width, frame.Height);
+        if (r.IsEmpty) return KayLit.Neither;
+        int n = 0, orange = 0, red = 0, dark = 0;
+        for (int y = r.Y; y < r.Bottom; y++)
+        for (int x = r.X; x < r.Right; x++)
+        {
+            var (cr, cg, cb) = frame.GetPixel(x, y);
+            n++;
+            if (cr >= 190 && cg is >= 110 and <= 200 && cb <= 120) orange++;
+            else if (cr >= 100 && cr >= 2 * cg && cr * 5 >= cb * 8) red++; // by hue: the thin tips shade darker
+            else if (Math.Max(cr, Math.Max(cg, cb)) < KayDarkBelow) dark++;
+        }
+        return orange > n * ArrowBarShare ? KayLit.Orange
+            : red > n * KayRedShare ? KayLit.Red
+            : dark > n * ArrowBarShare ? KayLit.Dark
+            : KayLit.Neither;
+    }
+
+    /// <summary>
+    /// The dark triangle shows against what's round it: at <see cref="KaySilhouettePairs"/>, a point of the
+    /// triangle's body and a point just outside its edge, the outside at least <see cref="KaySilhouetteContrast"/>
+    /// brighter, on all but one pair. A black or dark screen (loading, a cutscene, night scenery) fails it.
+    /// </summary>
+    internal static bool KaySilhouetteShows(Frame frame, CounterPlace place) =>
+        KaySilhouettePairs.Count(p => Mean(frame, place, p.Outside) - Mean(frame, place, p.Inside) >= KaySilhouetteContrast) >= KaySilhouettePairs.Length - 1;
+
+    /// <summary>The brightest channel, averaged over 3 x 3 pixels round a point.</summary>
+    private static double Mean(Frame frame, CounterPlace place, (int X, int Y) at)
+    {
+        var p = place.Map(new PixelRect(at.X, at.Y, 1, 1));
+        double sum = 0;
+        int n = 0;
+        for (int y = p.Y - 1; y <= p.Y + 1; y++)
+        for (int x = p.X - 1; x <= p.X + 1; x++)
+        {
+            if ((uint)x >= (uint)frame.Width || (uint)y >= (uint)frame.Height) continue;
+            var (r, g, b) = frame.GetPixel(x, y);
+            sum += Math.Max(r, Math.Max(g, b));
+            n++;
+        }
+        return n == 0 ? 0 : sum / n;
+    }
+
+    // Kay's icon, measured at 4K on the owner's Kay recording (Fixtures/kay), bottom-centre anchored. The blades'
+    // centroids, in the order they stay (top, lower-right, lower-left): 120 degrees apart round (1534, 1975). At the
+    // centre pixels, every 0.5 s with the icon read beside the HP bar: lit orange R 233-255, G 157-182, B 61-95; unlit,
+    // the triangle's dark, every channel 50 or under.
+    private static readonly (int X, int Y)[] KayBlades = [(1540, 1961), (1542, 1988), (1520, 1975)];
+    private const int KayBladeHalfSize = 3;
+    // The small corner triangles' centroids, in the order they light: top-left and right as measured lit (1 and 2
+    // stacks); the bottom one, never lit in the recording, the right one turned another 120 degrees round the
+    // blades' centre (it lands in the triangle's dark bottom corner, as the other two do unlit). Lit: red, R 216-249,
+    // G and B 56-82 at the centre pixel; on the portrait the small window takes in the tips, shaded to R 80-160 (G and
+    // B still under half of R), so red is told by hue: R at least twice G and 1.6 times B.
+    private static readonly (int X, int Y)[] KayCorners = [(1512, 1952), (1564, 1970), (1524, 2005)];
+    private const int KayCornerHalfSize = 2;
+    private const double KayRedShare = 0.5;
+    private const int KayDarkBelow = 75;
+    // Inside the triangle's body (dark whatever the counts) and just outside its edge: the top edge, the top-left
+    // corner, the left edge, the bottom tip, the right edge, the top-right corner. Every 0.5 s of the recording,
+    // beside the HP bar and on her portrait: where the blades were read, 268 of 302 readings passed 5 or 6 pairs (the
+    // rest on scenery as bright as the icon's own glow, or as dark as it: a 0 there reads unknown); the black
+    // loading screen and the dark or whited-out screens 0-3. Never measured on a real 0: she held 1 to 3 throughout.
+    private static readonly ((int X, int Y) Inside, (int X, int Y) Outside)[] KaySilhouettePairs =
+    [
+        ((1545, 1951), (1545, 1940)), ((1500, 1944), (1490, 1958)), ((1517, 1990), (1500, 1990)),
+        ((1527, 2020), (1540, 2020)), ((1563, 1978), (1580, 1978)), ((1565, 1951), (1578, 1944)),
+    ];
+    private const double KaySilhouetteContrast = 25;
 
     /// <summary>
     /// Laevatain's 熔火: a four-petal flower left of the skill-point bar. 0 stacks: every petal dark;

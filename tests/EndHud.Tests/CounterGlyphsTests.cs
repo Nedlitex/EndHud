@@ -81,6 +81,10 @@ public class CounterGlyphsTests
         "L1535,1962 L1535,2001 L1515,1981 L1555,1981 R1535,1981")]
     [InlineData("damage-stacks", "si/stacks-50_75s.jpg", // her badge's dark stepped backing, on a light scene
         "R1535,1952 R1535,2010 R1506,1981 R1564,1981 O1512,1958 O1500,1955")]
+    [InlineData("weapons", "kay/kay-87s.jpg", // Kay's weapons 3: the orange blades on her dark triangle (its corners lit here: not checked)
+        "L1540,1961 L1542,1988 L1520,1975 L1550,1957 R1545,1951 R1500,1944 R1527,2020 R1565,1951 R1563,1978 O1545,1937 O1580,1990 O1500,1990")]
+    [InlineData("hot-edgy-naives", "kay/kay-87s.jpg", // her 热切 2: the top-left and right corners red on the same triangle
+        "L1512,1952 L1564,1970 R1545,1951 R1500,1944 R1527,2020 R1563,1978 O1545,1937 O1580,1990")]
     public void Every_glyph_is_the_game_counter_laid_over_the_frame_it_was_measured_on(string counter, string fixture, string spots)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
