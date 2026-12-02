@@ -24,6 +24,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly ToolStripMenuItem _checkUpdates;
     private readonly ToolStripMenuItem _updateNow;
     private readonly ToolStripMenuItem _releaseNotes;
+    private readonly ToolStripMenuItem _restartAsAdministrator;
     private readonly UpdateService _updates;
     private Action? _balloonClick; // what clicking the current notification does
     private bool _updating;
@@ -53,6 +54,9 @@ internal sealed class TrayIcon : IDisposable
         }) { Visible = false };
         _releaseNotes = new ToolStripMenuItem("", null, (_, _) => OpenLink(_updates.Available?.PageUrl)) { Visible = false };
 
+        // Shown only once Windows has refused the border-free copy of the game window.
+        _restartAsAdministrator = new ToolStripMenuItem(Loc.Get("Tray.RestartAsAdministrator"), null, (_, _) => RestartAsAdministrator()) { Visible = false };
+
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[]
         {
@@ -65,6 +69,7 @@ internal sealed class TrayIcon : IDisposable
             _innHelper,
             _debugPanel,
             new ToolStripSeparator(),
+            _restartAsAdministrator,
             _updateNow,
             _releaseNotes,
             _checkUpdates,
@@ -119,6 +124,11 @@ internal sealed class TrayIcon : IDisposable
         _overlay.InnProblemFound += text => OnUi(() => Notify(text, null));
         // Once ever (OpenWorldNotice): the rotation strip is now hidden in open-world fights, and where to turn it back on.
         _overlay.RotationHeldBackInOpenWorld += () => OnUi(() => Notify(Loc.Get("Notice.RotationHiddenInOpenWorld"), null));
+        _overlay.WindowCopyNeedsAdministrator += () => OnUi(() =>
+        {
+            _restartAsAdministrator.Visible = true;
+            Notify(Loc.Get("Notice.YellowBorderNeedsAdministrator"), RestartAsAdministrator);
+        });
         _overlay.NewOperatorsFound += added => OnUi(() =>
             Notify(Loc.Format("Operators.NewFound", string.Join("、", added.Select(o => o.NameZh))), null));
 
@@ -252,6 +262,14 @@ internal sealed class TrayIcon : IDisposable
         }
         Notify(Loc.Format("Diagnostics.Exported", Path.GetFileName(path)), () => DiagnosticExport.Reveal(path));
         DiagnosticExport.Reveal(path);
+    }
+
+    private void RestartAsAdministrator()
+    {
+        if (AdministratorRestart.Start(info => Process.Start(info) is not null, Environment.ProcessPath))
+            System.Windows.Application.Current.Shutdown();
+        else
+            Notify(Loc.Get("Notice.RestartAsAdministratorFailed"), RestartAsAdministrator);
     }
 
     private void Notify(string text, Action? onClick)

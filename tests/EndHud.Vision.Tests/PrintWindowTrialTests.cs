@@ -81,6 +81,31 @@ public class PrintWindowTrialTests
         Assert.False(trial.Record(Picture, Quick));
     }
 
+    [Theory]
+    [InlineData(5, true)] // access denied: the game runs as administrator
+    [InlineData(1400, false)] // any other refusal
+    public void Only_access_denied_says_administrator_would_help(int error, bool expected)
+    {
+        var trial = new PrintWindowTrial();
+        for (int i = 0; i < PrintWindowTrial.FailuresToGiveUp - 1; i++)
+        {
+            trial.Record(null, Quick, "refused", error);
+            Assert.False(trial.GaveUpOnAccessDenied); // not given up yet
+        }
+        Assert.False(trial.Record(null, Quick, "refused", error));
+        Assert.Equal(expected, trial.GaveUpOnAccessDenied);
+    }
+
+    [Fact]
+    public void Giving_up_for_another_reason_after_an_access_denied_does_not_say_administrator_would_help()
+    {
+        var trial = new PrintWindowTrial();
+        trial.Record(null, Quick, "refused", 5);
+        for (int i = 0; i < PrintWindowTrial.BlackToGiveUp; i++) trial.Record(Black, Quick);
+        Assert.Contains("black", trial.GaveUp);
+        Assert.False(trial.GaveUpOnAccessDenied);
+    }
+
     [Fact]
     public void A_dark_scene_with_any_light_in_it_is_not_black()
     {

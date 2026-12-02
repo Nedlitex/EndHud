@@ -87,6 +87,7 @@ public partial class OverlayWindow : Window
         _party.Updated += (state, error) => Dispatcher.BeginInvoke(() => ShowParty(state, error));
         _party.LibraryStatus += (key, args) => Dispatcher.BeginInvoke(() => ShowLibraryStatus(key, args));
         _party.NewOperators += added => NewOperatorsFound?.Invoke(added);
+        _party.WindowCopyNeedsAdministrator += () => WindowCopyNeedsAdministrator?.Invoke();
         _party.InnUpdated += reading => Dispatcher.BeginInvoke(() => ShowInn(reading));
         _party.ReadSquad = config.PartyOcrEnabled;
         _party.ReadInn = config.InnHelperEnabled;
@@ -142,6 +143,9 @@ public partial class OverlayWindow : Window
 
     /// <summary>The weekly background refresh found new operators (raised on a worker thread).</summary>
     internal event Action<IReadOnlyList<Vision.Operators.OperatorInfo>>? NewOperatorsFound;
+
+    /// <summary>See <see cref="PartyMonitor.WindowCopyNeedsAdministrator"/>; on a worker thread.</summary>
+    internal event Action? WindowCopyNeedsAdministrator;
 
     public void SetAutoShow(bool enabled)
     {

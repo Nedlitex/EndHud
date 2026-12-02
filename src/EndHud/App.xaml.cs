@@ -27,8 +27,18 @@ public partial class App : Application
         string? updatedTo = Option(e.Args, Updater.UpdatedFlag);
         string? updateFailed = Option(e.Args, Updater.UpdateFailedFlag);
 
-        _singleInstance = new Mutex(true, @"Local\EndHud.SingleInstance", out bool isFirst);
-        if (!isFirst && !(updatedTo is not null && WaitForPreviousCopy(_singleInstance)))
+        bool isFirst;
+        try
+        {
+            _singleInstance = new Mutex(true, @"Local\EndHud.SingleInstance", out isFirst);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Windows keeps a normal EndHud from the mutex of one running as administrator: that one is running.
+            Shutdown();
+            return;
+        }
+        if (!isFirst && !((updatedTo is not null || e.Args.Contains(AdministratorRestart.Flag)) && WaitForPreviousCopy(_singleInstance)))
         {
             // Already running in the tray; a second copy would fight over the hotkeys.
             Shutdown();

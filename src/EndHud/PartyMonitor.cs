@@ -319,6 +319,18 @@ internal sealed class PartyMonitor : IDisposable
     /// </summary>
     internal bool? CopyWindowDirectly { get; init; }
 
+    /// <summary>How the game window is copied directly; tests stand in for Windows' answer.</summary>
+    internal Func<IntPtr, Frame> CopyWindow { get; init; } = WindowPrint.Copy;
+
+    /// <summary>Whether this EndHud already runs as administrator; tests set it.</summary>
+    internal bool RunsAsAdministrator { get; init; } = Environment.IsPrivilegedProcess;
+
+    /// <summary>
+    /// Windows refused the direct copy because the game runs as administrator and this EndHud doesn't, so the
+    /// yellow border is showing: restarting EndHud as administrator would remove it. Once per game window.
+    /// </summary>
+    public event Action? WindowCopyNeedsAdministrator;
+
     /// <summary>The battle-skill buttons sampled many times a second for the cast flash, between readings (keyboard and mouse, in battle).</summary>
     private readonly FlashSampler _flashes = new();
 
@@ -787,19 +799,30 @@ internal sealed class PartyMonitor : IDisposable
                         _capture = null;
                         Frame? printed = null;
                         string? problem = null;
+                        int? copyError = null;
                         var copying = Stopwatch.StartNew();
                         try
                         {
-                            printed = WindowPrint.Copy(hwnd);
+                            printed = CopyWindow(hwnd);
+                        }
+                        catch (WindowCopyFailedException ex)
+                        {
+                            problem = ex.Message;
+                            copyError = ex.Error;
                         }
                         catch (InvalidOperationException ex)
                         {
                             problem = ex.Message;
                         }
                         bool hadPicture = trial.PictureSeen;
-                        if (!trial.Record(printed, copying.Elapsed, problem))
+                        if (!trial.Record(printed, copying.Elapsed, problem, copyError))
                         {
                             DiagnosticLog.Warn($"copying the game window directly is given up ({trial.Describe()}): using window capture, which on this Windows draws a yellow border round the game; {Native.Describe(hwnd)}");
+                            if (trial.GaveUpOnAccessDenied && !RunsAsAdministrator)
+                            {
+                                DiagnosticLog.Warn("the game runs as administrator and EndHud doesn't: offering to restart EndHud as administrator");
+                                WindowCopyNeedsAdministrator?.Invoke();
+                            }
                             continue; // the next reading starts the window capture
                         }
                         if (!hadPicture && trial.PictureSeen)

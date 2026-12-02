@@ -387,6 +387,9 @@
     <sys:String x:Key="Tray.ReleaseNotes">查看新版本 {0} 的说明</sys:String>
 
     <!-- 检查更新 -->
+    <sys:String x:Key="Tray.RestartAsAdministrator">以管理员身份重启（去掉黄色边框）</sys:String>
+    <sys:String x:Key="Notice.YellowBorderNeedsAdministrator">游戏以管理员身份运行，Windows 10 不允许普通权限的 EndHud 直接读取游戏画面，所以游戏周围出现了黄色边框。点击这里以管理员身份重启 EndHud 即可去掉（Windows 会询问是否允许；以管理员身份运行时不会自动安装更新）。</sys:String>
+    <sys:String x:Key="Notice.RestartAsAdministratorFailed">没有以管理员身份重启，EndHud 继续以普通权限运行，黄色边框仍会显示。点击这里或从托盘菜单可以再试一次。</sys:String>
     <sys:String x:Key="Update.Title">EndHud 检查更新</sys:String>
     <sys:String x:Key="Update.Checking">正在检查更新……</sys:String>
     <sys:String x:Key="Menu.AutoInstallUpdates">自动安装 EndHud 新版本（游戏未运行时安装，安装后自动重启 EndHud）</sys:String>

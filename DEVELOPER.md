@@ -521,6 +521,11 @@ window capture (border and all) when they fail 3 times in a row, when the first 
 average, and logs why. The log's "window print:" part of the reading line has the copies' state and
 mean time. These copies come once per reading, so the battle-skill buttons aren't sampled for the cast
 flash (30 a second, from window capture's frames); casts are still seen by countdown and key press.
+The game runs as administrator, and Windows can answer a normal EndHud's copy with error 5 (access
+denied; an elevated EndHud is not refused, per the issue 8 reporter). When the copies are given up on
+that error and EndHud isn't elevated, `PartyMonitor.WindowCopyNeedsAdministrator` fires once per game
+window and the tray offers [`AdministratorRestart`](src/EndHud/AdministratorRestart.cs) (a balloon and
+a menu item). EndHud never elevates by itself: an elevated EndHud doesn't install updates (`Updater`).
 
 **Reading the game off the screen** (fallback). After two silent captures in a row (2 s each)
 `PartyMonitor` asks to keep the overlay out of screen captures (`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`)

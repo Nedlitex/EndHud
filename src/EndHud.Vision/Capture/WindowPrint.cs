@@ -39,7 +39,7 @@ public static class WindowPrint
             if (memory == IntPtr.Zero || bitmap == IntPtr.Zero) throw new InvalidOperationException("The window can't be copied (no bitmap).");
             previous = SelectObject(memory, bitmap);
             if (!PrintWindow(hwnd, memory, PW_CLIENTONLY | PW_RENDERFULLCONTENT))
-                throw new InvalidOperationException($"Windows didn't draw the window (PrintWindow failed, error {Marshal.GetLastWin32Error()}).");
+                throw new WindowCopyFailedException(Marshal.GetLastWin32Error());
             GdiFlush();
 
             var bgra = new byte[width * height * 4];
@@ -85,6 +85,13 @@ public static class WindowPrint
     private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
 }
 
+/// <summary>Windows refused to draw the window into EndHud's bitmap; <see cref="Error"/> is its error code.</summary>
+public sealed class WindowCopyFailedException(int error)
+    : InvalidOperationException($"Windows didn't draw the window (PrintWindow failed, error {error}).")
+{
+    public int Error { get; } = error;
+}
+
 /// <summary>
 /// Whether copying the game window with <see cref="WindowPrint"/> works on this PC, judged from the
 /// copies as they come; one per game window. Given up (and <see cref="GaveUp"/> says why) when:
@@ -102,6 +109,15 @@ public sealed class PrintWindowTrial
 
     private readonly Queue<TimeSpan> _recent = new();
     private int _failuresInARow, _black;
+    private int? _lastError;
+
+    private const int ErrorAccessDenied = 5;
+
+    /// <summary>
+    /// Given up because Windows kept answering "access denied": the game runs as administrator and this EndHud
+    /// doesn't. An EndHud running as administrator can copy it, without the yellow border.
+    /// </summary>
+    public bool GaveUpOnAccessDenied => GaveUp is not null && _failuresInARow >= FailuresToGiveUp && _lastError == ErrorAccessDenied;
 
     /// <summary>A copy has shown a picture (not black): the copies work on this PC.</summary>
     public bool PictureSeen { get; private set; }
@@ -113,12 +129,13 @@ public sealed class PrintWindowTrial
     public string Describe() =>
         $"{(PictureSeen ? "picture seen" : $"{_black} black")}, mean copy {(_recent.Count == 0 ? "-" : $"{Mean().TotalMilliseconds:F0} ms")}{(GaveUp is null ? "" : $", given up: {GaveUp}")}";
 
-    /// <summary>One copy: the frame, or null with <paramref name="problem"/>, and how long it took. True while copies are still used.</summary>
-    public bool Record(Frame? frame, TimeSpan took, string? problem = null)
+    /// <summary>One copy: the frame, or null with <paramref name="problem"/> (and Windows' <paramref name="error"/> code when it gave one), and how long it took. True while copies are still used.</summary>
+    public bool Record(Frame? frame, TimeSpan took, string? problem = null, int? error = null)
     {
         if (GaveUp is not null) return false;
         if (frame is null)
         {
+            _lastError = error;
             if (++_failuresInARow >= FailuresToGiveUp) GaveUp = $"the copy failed {_failuresInARow} times in a row ({problem ?? "no reason given"})";
             return GaveUp is null;
         }
